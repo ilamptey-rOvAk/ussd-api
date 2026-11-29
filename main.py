@@ -4,7 +4,7 @@ from pydantic import BaseModel
 import logging
 
 
-# Logging configuration
+
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s %(message)s"
@@ -15,12 +15,13 @@ log = logging.getLogger("ussd")
 app = FastAPI()
 
 
-# Home route
+
 @app.get("/")
 def home():
     return {"Status": "USSD api is alive"}
 
 
+# NALO request model
 class NALORequest(BaseModel):
     USERID: str = ""
     MSISDN: str = ""
@@ -46,17 +47,28 @@ reasons = {
 }
 
 
-
+# Store user sessions
 sessions = {}
 
 
-
+# USSD endpoint
 @app.post("/ussd")
 def ussd(req: NALORequest):
 
     log.info(f"IN: {req}")
 
+
     if req.MSGTYPE:
+
+        
+        
+
+        session_id = req.SESSIONID
+
+        sessions[session_id] = {
+            "stage": "feeling_menu",
+            "feeling": None
+        }
 
         msg = (
             "How are you feeling today?\n"
@@ -72,19 +84,17 @@ def ussd(req: NALORequest):
         choice = req.USERDATA.strip()
         session_id = req.SESSIONID
 
-    
+        
         if session_id in sessions:
 
             selected_reason = reasons.get(choice)
 
             if selected_reason:
 
-                
                 selected_feeling = sessions[session_id]["feeling"]
 
-                
                 msg = (
-                    f"You are {selected_feeling.lower()} "
+                    f"You are feeling {selected_feeling.lower()} "
                     f"because of {selected_reason.lower()}."
                 )
 
@@ -95,7 +105,6 @@ def ussd(req: NALORequest):
 
             else:
 
-                
                 selected_feeling = sessions[session_id]["feeling"]
 
                 msg = (
@@ -109,7 +118,6 @@ def ussd(req: NALORequest):
 
         else:
 
-            
             selected_feeling = feelings.get(choice)
 
             if selected_feeling:
@@ -120,7 +128,6 @@ def ussd(req: NALORequest):
                     "feeling": selected_feeling
                 }
 
-                
                 msg = (
                     f"Why are you {selected_feeling.lower()}?\n"
                     "1. Relationship issues\n"
@@ -132,7 +139,6 @@ def ussd(req: NALORequest):
 
             else:
 
-                
                 msg = (
                     "Invalid choice. "
                     "Please select 1, 2 or 3."
@@ -140,16 +146,16 @@ def ussd(req: NALORequest):
 
                 keep_open = True
 
-    
+
     if len(msg) > 120:
         msg = msg[:120]
 
-    
+    # NALO response
     reply = {
         "USERID": req.USERID or "AIK12357",
         "MSISDN": req.MSISDN,
         "MSG": msg,
-        "MSGTYPE": keep_open,
+        "MSGTYPE": keep_open
     }
 
     log.info(f"OUT: {reply}")
